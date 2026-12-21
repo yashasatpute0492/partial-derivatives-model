@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Partial Derivatives — Interactive 3D Lab | NMIET, Pune</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Syne:wght@700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">∇f</div>
+        <div class="brand-text">
+          <div class="title-row">
+            <h1 class="hero-title">PARTIAL DERIVATIVES</h1>
+            <span class="title-tag">3D LIVE LAB</span>
+          </div>
+          <p class="subtitle">Topography <span class="sub-dot">◆</span> Contour Maps <span class="sub-dot">◆</span> Gradient Optimization</p>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <div class="equation-pill" id="activeFormulaPill" title="Active surface equation">
+          <span class="eq-label">z =</span>
+          <span class="eq-val" id="activeFormulaText">f(x, y)</span>
+        </div>
+        <button class="btn-uses" id="btnOpenUses" title="View Uses &amp; Benefits of this model (U)">
+          <span class="btn-uses-dot"></span>
+          <span>Uses &amp; Benefits</span>
+        </button>
+        <div class="college-badge">
+          <span class="badge-dot"></span>
+          <span>NMIET, Pune</span>
+        </div>
+        <button class="icon-btn" id="btnPitchMode" title="Toggle Focus / Projector Mode (F)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Single Unified Workspace -->
+    <main class="workspace">
+      <!-- Centerpiece: Interactive 3D Topography & Projected Contour Canvas -->
+      <section class="viewport-panel">
+        <canvas id="sceneCanvas" aria-label="Interactive 3D Partial Derivatives Surface"></canvas>
+
+        <!-- Floating Top-Left Presets Strip -->
+        <div class="floating-presets" id="presetBar" role="tablist" aria-label="Surface presets">
+          <!-- Populated by app.js -->
+        </div>
+
+        <!-- Floating Custom Equation Bar (toggleable or inline) -->
+        <div class="custom-eq-drawer hidden" id="customEqDrawer">
+          <span class="custom-prefix">f(x, y) =</span>
+          <input
+            type="text"
+            id="customExprInput"
+            placeholder="e.g. sin(x)*cos(y)  or  x^2 - y^2  or  exp(-(x^2+y^2))"
+            spellcheck="false"
+            autocomplete="off"
+          />
+          <button class="btn-apply" id="btnApplyCustom">Plot</button>
+          <button class="btn-close-eq" id="btnCloseCustom" title="Close">✕</button>
+          <span class="custom-error" id="customError"></span>
+        </div>
+
+        <!-- Floating Bottom-Left Surface Note + Quick Hint -->
+        <div class="canvas-hud-bottom">
+          <div class="surface-note" id="surfaceNote">
+            Two local maxima, a valley minimum, and a saddle ridge between peaks — mirrors your exhibition poster.
+          </div>
+          <div class="hint-pills">
+            <span>Drag: Rotate 3D</span>
+            <span>Scroll: Zoom</span>
+            <span>Click floor / mini-map: Move (x₀, y₀)</span>
+          </div>
+        </div>
+
+        <!-- Floating Bottom-Right Layer Toggles -->
+        <div class="layer-bar" id="layerBar">
+          <button class="chip active" data-layer="slices" title="Show ∂f/∂x and ∂f/∂y tangent curves">X/Y Slices</button>
+          <button class="chip active" data-layer="gradient" title="Show steepest ascent vector ∇f">∇f Vector</button>
+          <button class="chip" data-layer="tangentPlane" title="Show total differential tangent plane dz">Tangent Plane</button>
+          <button class="chip active" data-layer="contours" title="Show projected 2D contour map">Contours</button>
+          <button class="chip active" data-layer="critical" title="Auto-mark Local Max, Min &amp; Saddle points">Extrema</button>
+          <button class="chip" data-layer="wireframe" title="Toggle wireframe overlay">Grid</button>
+          <button class="chip active" data-layer="autoRotate" title="Slow showcase rotation (A)">Auto-Spin</button>
+          <button class="chip" id="btnResetView" title="Reset camera (R)">Reset</button>
+        </div>
+
+        <!-- Floating Showstopper Point Badge (only when hovering near critical point) -->
+        <div class="critical-toast hidden" id="criticalToast"></div>
+      </section>
+
+      <!-- Right Live Telemetry HUD -->
+      <aside class="hud-panel" id="hudPanel">
+        <!-- 1. Draggable 2D Contour Mini-Map -->
+        <div class="card map-card">
+          <div class="card-head">
+            <span class="card-title">2D Contour Map</span>
+            <span class="card-sub">Drag to move probe</span>
+          </div>
+          <div class="contour-wrap">
+            <canvas id="contourCanvas" aria-label="Interactive 2D Contour Map"></canvas>
+          </div>
+          <div class="probe-coords">
+            <span>x₀ <strong id="valX">0.00</strong></span>
+            <span>y₀ <strong id="valY">0.00</strong></span>
+            <span>z = f <strong id="valZ">0.00</strong></span>
+          </div>
+        </div>
+
+        <!-- 2. Live Partial Derivatives & Gradient Vector -->
+        <div class="card metrics-card">
+          <div class="card-head">
+            <span class="card-title">Live Partial Derivatives</span>
+            <span class="class-badge slope" id="classBadge">Sloped</span>
+          </div>
+
+          <div class="metric-grid">
+            <div class="metric-box coral">
+              <div class="metric-label">∂f / ∂x</div>
+              <div class="metric-value" id="valFx">0.00</div>
+              <div class="metric-mini">Slope along X</div>
+            </div>
+            <div class="metric-box cyan">
+              <div class="metric-label">∂f / ∂y</div>
+              <div class="metric-value" id="valFy">0.00</div>
+              <div class="metric-mini">Slope along Y</div>
+            </div>
+          </div>
+
+          <div class="grad-row">
+            <div class="grad-eq">
+              <span class="g-sym">∇f</span>
+              <span class="g-vec" id="valGradVec">(0.00, 0.00)</span>
+            </div>
+            <div class="grad-angle">
+              θ = <strong id="valAngle">0°</strong>
+            </div>
+          </div>
+
+          <div class="steepness-bar-wrap">
+            <div class="steepness-label">
+              <span>Steepness |∇f|</span>
+              <strong id="valGradMag">0.00</strong>
+            </div>
+            <div class="steepness-track">
+              <div class="steepness-fill" id="steepnessFill"></div>
+            </div>
+          </div>
+
+          <!-- Second Derivative / Clairaut, Hessian & Euler Readout -->
+          <div class="theorem-strip">
+            <div class="theorem-item" title="Clairaut's Theorem: mixed partial derivatives match for smooth functions">
+              <span class="th-name">Clairaut</span>
+              <span class="th-val" id="valClairaut">fₓᵧ = fᵧₓ ✓</span>
+            </div>
+            <div class="theorem-item" title="Hessian discriminant D = fₓₓfᵧᵧ − fₓᵧ²">
+              <span class="th-name">Hessian D</span>
+              <span class="th-val" id="valHessian">0.00</span>
+            </div>
+            <div class="theorem-item euler-wide" title="Euler's Theorem for homogeneous functions: x·∂f/∂x + y·∂f/∂y = n·f(x, y)">
+              <span class="th-name">Euler (x·fₓ + y·fᵧ)</span>
+              <span class="th-val" id="valEuler">0.00</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. AI Gradient Descent & Steepest Ascent Live Demo -->
+        <div class="card sim-card">
+          <div class="card-head">
+            <span class="card-title">Live Optimization &amp; AI Demo</span>
+            <span class="card-sub" id="simStatus">Ready</span>
+          </div>
+
+          <div class="sim-buttons">
+            <button class="btn-sim ascent" id="btnAscent" title="Climb along +∇f">
+              ▲ Steepest Ascent
+            </button>
+            <button class="btn-sim descent" id="btnDescent" title="AI Gradient Descent along −η∇f">
+              ▼ Gradient Descent
+            </button>
+          </div>
+          <div class="sim-buttons secondary">
+            <button class="btn-sim swarm" id="btnSwarm" title="Drop 8 particles across the terrain simultaneously">
+              ✦ Drop 8-Ball Swarm
+            </button>
+            <button class="btn-sim clear" id="btnClearTrails" title="Clear simulation trails">
+              Clear
+            </button>
+          </div>
+
+          <div class="slider-row">
+            <label for="lrSlider">Learning Rate (η)</label>
+            <span class="slider-val" id="lrValue">0.12</span>
+          </div>
+          <input type="range" id="lrSlider" min="0.02" max="0.65" step="0.01" value="0.12" />
+          <div class="lr-hint" id="lrHint">Balanced step — smooth convergence</div>
+
+          <!-- Live Multivariable Chain Rule Readout (updates during motion) -->
+          <div class="chain-live-box" id="chainLiveBox" title="Multivariable Chain Rule: dz/dt = (∂z/∂x)(dx/dt) + (∂z/∂y)(dy/dt)">
+            <div class="chain-head">
+              <span class="th-name">Chain Rule • dz/dt</span>
+              <span class="chain-status" id="valChainRate">0.00 /s</span>
+            </div>
+            <div class="chain-sub" id="valChainBreakdown">Run Ascent or Descent to track live dz/dt</div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Slim Bottom Credits News Ticker -->
+    <footer class="credits-bar">
+      <div class="credits-college">
+        <span class="nmiet-glossy">NMIET, Pune</span>
+        <span class="sep">•</span>
+        <span class="exhibition-label">FY B.Tech Mathematics Exhibition</span>
+      </div>
+      <div class="ticker-viewport" aria-label="Team members">
+        <div class="ticker-track">
+          <div class="ticker-group">
+            <span class="member-pill"><em>1</em> Yash Satpute <b>40</b></span>
+            <span class="ticker-sep">✦</span>
+            <span class="member-pill"><em>2</em> Vishal Khonde <b>36</b></span>
+            <span class="ticker-sep">✦</span>
+            <span class="member-pill"><em>3</em> Yash Ramkar <b>47</b></span>
+            <span class="ticker-sep">✦</span>
+            <span class="member-pill"><em>4</em> Yash Bhalerao <b>44</b></span>
+            <span class="ticker-sep">✦</span>
+            <span class="member-pill"><em>5</em> Yash Lashkare <b>45</b></span>
+            <span class="ticker-sep">✦</span>
+          </div>
+          <div class="ticker-group" aria-hidden="true">
+            <span class="member-pill"><em>1</em> Yash Satpute <b>40</b></span>
+            <span class="ticker-sep">✦</span>
+            <span class="member-pill"><em>2</em> Vishal Khonde <b>36</b></span>
+            <span class="ticker-sep">✦</span>
+            <span class="member-pill"><em>3</em> Yash Ramkar <b>47</b></span>
+            <span class="ticker-sep">✦</span>
+            <span class="member-pill"><em>4</em> Yash Bhalerao <b>44</b></span>
+            <span class="ticker-sep">✦</span>
+            <span class="member-pill"><em>5</em> Yash Lashkare <b>45</b></span>
+            <span class="ticker-sep">✦</span>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Full-Screen Modern 3D Scroll-Deck Landing: Uses & Benefits -->
+  <section class="uses-overlay" id="usesOverlay" aria-label="Uses and Benefits of Partial Derivatives Model">
+    <div class="uses-progress-bar" id="usesProgressBar"></div>
+
+    <header class="uses-topbar">
+      <div class="uses-topbar-left">
+        <span class="uses-eyebrow">NMIET, PUNE</span>
+        <span class="uses-top-title">Partial Derivatives • Uses &amp; Benefits</span>
+      </div>
+      <div class="uses-topbar-actions">
+        <button class="chip" id="btnReplayTyping" title="Replay step-by-step writing animation">↻ Replay</button>
+        <button class="btn-back-3d" id="btnCloseUses" title="Jump straight to the 3D Model (Esc)">Open 3D Model →</button>
+      </div>
+    </header>
+
+    <!-- Minimal floating step progress dots (1 per uploaded image section) -->
+    <nav class="uses-step-nav" id="usesStepNav" aria-label="Jump to section">
+      <button class="step-dot active" data-slide="0" title="Intro"><span>•</span></button>
+      <button class="step-dot" data-slide="1" title="01 • Multivariable Chain Rule"><span>01</span></button>
+      <button class="step-dot" data-slide="2" title="02 • Clairaut's Theorem"><span>02</span></button>
+      <button class="step-dot" data-slide="3" title="03 • Total Differential"><span>03</span></button>
+      <button class="step-dot" data-slide="4" title="04 • Euler's Theorem"><span>04</span></button>
+      <button class="step-dot" data-slide="5" title="05 • Jacobian Determinant"><span>05</span></button>
+      <button class="step-dot" data-slide="6" title="06 • Gradient, Extrema &amp; Fields"><span>06</span></button>
+      <button class="step-dot" data-slide="7" title="07 • Engineering &amp; AI"><span>07</span></button>
+      <button class="step-dot" data-slide="8" title="08 • Launch 3D Model"><span>08</span></button>
+    </nav>
+
+    <!-- Scrollable runway driving the pinned 3D stage (9 stops = Intro + 7 Images + Launch) -->
+    <div class="uses-scroll" id="usesScroll">
+      <div class="uses-runway" id="usesRunway" aria-hidden="true">
+        <div class="snap-stop"></div>
+        <div class="snap-stop"></div>
+        <div class="snap-stop"></div>
+        <div class="snap-stop"></div>
+        <div class="snap-stop"></div>
+        <div class="snap-stop"></div>
+        <div class="snap-stop"></div>
+        <div class="snap-stop"></div>
+        <div class="snap-stop"></div>
+      </div>
+
+      <!-- Pinned Full-Screen 3D Stage — ONLY ONE SECTION VISIBLE AT A TIME -->
+      <div class="uses-stage" id="usesStage">
+          <!-- Floating parallax ambient orb behind active card -->
+          <div class="stage-orb" id="stageOrb"></div>
+          <!-- Giant drifting background watermark number -->
+          <div class="stage-watermark" id="stageWatermark">∇f</div>
+
+          <!-- Slide 0: Intro Hero -->
+          <article class="stage-slide is-active" data-slide="0" data-accent="purple" data-mark="∇f">
+            <div class="uses-hero">
+              <span class="uses-hero-chip">NMIET, PUNE • FY B.TECH EXHIBITION</span>
+              <h2 class="uses-hero-title">Partial Derivatives<br/>Interactive Visual Guide</h2>
+              <p class="uses-hero-sub">7 dedicated sections — one for every theorem, formula, and real-world concept on your charts. Scroll down one card at a time, written live, then launch the 3D model.</p>
+              <div class="scroll-cue">
+                <span class="scroll-mouse"><i></i></span>
+                <span>Scroll down</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- Slide 01: Image 1 — THE MULTIVARIABLE CHAIN RULE -->
+          <article class="stage-slide" data-slide="1" data-accent="purple" data-mark="01">
+            <div class="story-card feature-layout">
+              <div class="feature-copy">
+                <div class="card-top-meta">
+                  <span class="story-kicker">01 · Core Theorem</span>
+                  <span class="card-pill-num">1 / 8</span>
+                </div>
+                <h3 class="type-text" data-text="The Multivariable Chain Rule"></h3>
+                <p class="story-body type-text" data-text="Tracks how a composite function changes through intermediate variables. When z depends on x and y, and both depend on t, add both paths together."></p>
+                <div class="story-formula">dz/dt = (∂z/∂x)(dx/dt) + (∂z/∂y)(dy/dt)</div>
+                <div class="story-tags">
+                  <span>Composite Functions</span>
+                  <span>Intermediate Variables</span>
+                  <span>Backpropagation Basis</span>
+                </div>
+              </div>
+              <div class="hero-diagram">
+                <svg viewBox="0 0 220 185" fill="none" aria-label="Chain rule diamond diagram">
+                  <line x1="110" y1="36" x2="52" y2="92" stroke="#5eead4" stroke-width="2.4"/>
+                  <line x1="110" y1="36" x2="168" y2="92" stroke="#c084fc" stroke-width="2.4"/>
+                  <line x1="52" y1="92" x2="110" y2="148" stroke="#5eead4" stroke-width="2.4"/>
+                  <line x1="168" y1="92" x2="110" y2="148" stroke="#c084fc" stroke-width="2.4"/>
+                  <text x="58" y="56" fill="#99f6e4" font-size="12" font-family="monospace" font-weight="700" text-anchor="end">∂z/∂x</text>
+                  <text x="162" y="56" fill="#e9d5ff" font-size="12" font-family="monospace" font-weight="700" text-anchor="start">∂z/∂y</text>
+                  <text x="58" y="136" fill="#99f6e4" font-size="12" font-family="monospace" font-weight="700" text-anchor="end">dx/dt</text>
+                  <text x="162" y="136" fill="#e9d5ff" font-size="12" font-family="monospace" font-weight="700" text-anchor="start">dy/dt</text>
+                  <circle cx="110" cy="34" r="20" fill="#130b24" stroke="#60a5fa" stroke-width="2.5"/>
+                  <circle cx="50" cy="92" r="20" fill="#130b24" stroke="#5eead4" stroke-width="2.5"/>
+                  <circle cx="170" cy="92" r="20" fill="#130b24" stroke="#c084fc" stroke-width="2.5"/>
+                  <circle cx="110" cy="150" r="20" fill="#130b24" stroke="#ff7a59" stroke-width="2.5"/>
+                  <text x="110" y="39" fill="#f8fafc" font-size="16" text-anchor="middle" font-family="monospace" font-weight="800">z</text>
+                  <text x="50" y="97" fill="#f8fafc" font-size="16" text-anchor="middle" font-family="monospace" font-weight="800">x</text>
+                  <text x="170" y="97" fill="#f8fafc" font-size="16" text-anchor="middle" font-family="monospace" font-weight="800">y</text>
+                  <text x="110" y="155" fill="#f8fafc" font-size="16" text-anchor="middle" font-family="monospace" font-weight="800">t</text>
+                </svg>
+              </div>
+            </div>
+          </article>
+
+          <!-- Slide 02: Image 2 — CLAIRAUT'S THEOREM -->
+          <article class="stage-slide" data-slide="2" data-accent="teal" data-mark="02">
+            <div class="story-card feature-layout">
+              <div class="feature-copy">
+                <div class="card-top-meta">
+                  <span class="story-kicker">02 · Core Theorem</span>
+                  <span class="card-pill-num">2 / 8</span>
+                </div>
+                <h3 class="type-text" data-text="Clairaut's Theorem"></h3>
+                <p class="story-body type-text" data-text="For continuous second partial derivatives, the order of differentiation does not matter. Our live 3D model continuously verifies fₓᵧ = fᵧₓ right inside the telemetry panel!"></p>
+                <div class="story-formula">∂²f / ∂x∂y = ∂²f / ∂y∂x</div>
+                <div class="story-tags">
+                  <span>Mixed Partials</span>
+                  <span>Symmetry of Curvature</span>
+                  <span>Verified Live in 3D</span>
+                </div>
+              </div>
+              <div class="hero-diagram">
+                <svg viewBox="0 0 240 165" fill="none" aria-label="Clairaut's theorem saddle surface">
+                  <path d="M22 106 Q72 28 122 86 T218 68" stroke="#5eead4" stroke-width="2" fill="rgba(94,234,212,0.12)"/>
+                  <path d="M32 122 Q82 44 132 102 T210 86" stroke="#c084fc" stroke-width="1.2" opacity="0.55"/>
+                  <path d="M44 138 Q94 60 144 118 T202 102" stroke="#c084fc" stroke-width="1.2" opacity="0.45"/>
+                  <path d="M56 62 Q108 82 162 124" stroke="#ff8b6b" stroke-width="2.8" stroke-linecap="round"/>
+                  <path d="M168 48 Q120 82 72 124" stroke="#ff8b6b" stroke-width="2.8" stroke-linecap="round"/>
+                  <polygon points="172,45 160,46 167,55" fill="#ff8b6b"/>
+                  <polygon points="166,127 156,126 161,117" fill="#ff8b6b"/>
+                  <circle cx="118" cy="85" r="5" fill="#fff" stroke="#ff7a59" stroke-width="2"/>
+                  <text x="58" y="46" fill="#e9d5ff" font-size="14" font-family="monospace" font-weight="800">fₓᵧ</text>
+                  <text x="168" y="144" fill="#99f6e4" font-size="14" font-family="monospace" font-weight="800">fᵧₓ</text>
+                </svg>
+              </div>
+            </div>
+          </article>
+
+          <!-- Slide 03: Image 3 — TOTAL DIFFERENTIAL -->
+          <article class="stage-slide" data-slide="3" data-accent="coral" data-mark="03">
+            <div class="story-card feature-layout">
+              <div class="feature-copy">
+                <div class="card-top-meta">
+                  <span class="story-kicker">03 · Core Theorem</span>
+                  <span class="card-pill-num">3 / 8</span>
+                </div>
+                <h3 class="type-text" data-text="Total Differential"></h3>
+                <p class="story-body type-text" data-text="Estimates small changes and error propagation in engineering measurements. Toggle 'Tangent Plane' inside the 3D lab to see this glowing plane touch any curve live."></p>
+                <div class="story-formula">dz = (∂z/∂x)dx + (∂z/∂y)dy</div>
+                <div class="story-tags">
+                  <span>Tangent Plane</span>
+                  <span>Error Propagation</span>
+                  <span>Engineering Tolerance</span>
+                </div>
+              </div>
+              <div class="hero-diagram">
+                <svg viewBox="0 0 240 170" fill="none" aria-label="Total differential tangent plane">
+                  <line x1="88" y1="145" x2="88" y2="20" stroke="#94a3b8" stroke-width="1.3" opacity="0.6"/>
+                  <line x1="34" y1="126" x2="210" y2="126" stroke="#94a3b8" stroke-width="1.3" opacity="0.6"/>
+                  <path d="M26 112 Q120 46 214 110 L182 142 Q118 98 54 138 Z" fill="rgba(168,85,247,0.22)" stroke="#c084fc" stroke-width="1.5"/>
+                  <polygon points="56,82 128,42 186,68 114,108" fill="rgba(94,234,212,0.22)" stroke="#5eead4" stroke-width="2"/>
+                  <line x1="120" y1="78" x2="88" y2="96" stroke="#99f6e4" stroke-width="2.2"/>
+                  <line x1="120" y1="78" x2="152" y2="92" stroke="#ff8b6b" stroke-width="2.2"/>
+                  <line x1="120" y1="78" x2="120" y2="34" stroke="#5eead4" stroke-width="2.2"/>
+                  <line x1="120" y1="78" x2="162" y2="46" stroke="#ff7a59" stroke-width="2.8"/>
+                  <polygon points="166,43 155,45 162,53" fill="#ff7a59"/>
+                  <text x="72" y="108" fill="#99f6e4" font-size="11" font-family="monospace" font-weight="700">dx</text>
+                  <text x="155" y="104" fill="#ffb4a1" font-size="11" font-family="monospace" font-weight="700">dy</text>
+                  <text x="171" y="46" fill="#ff9f84" font-size="13" font-family="monospace" font-weight="800">dz</text>
+                </svg>
+              </div>
+            </div>
+          </article>
+
+          <!-- Slide 04: Image 4 — EULER'S THEOREM -->
+          <article class="stage-slide" data-slide="4" data-accent="purple" data-mark="04">
+            <div class="story-card feature-layout">
+              <div class="feature-copy">
+                <div class="card-top-meta">
+                  <span class="story-kicker">04 · Core Theorem</span>
+                  <span class="card-pill-num">4 / 8</span>
+                </div>
+                <h3 class="type-text" data-text="Euler's Theorem"></h3>
+                <p class="story-body type-text" data-text="Relates partial derivatives of homogeneous functions of degree n. Check out our dedicated 'Cone (Euler)' preset inside the 3D model — where degree n = 1!"></p>
+                <div class="story-formula">x(∂f/∂x) + y(∂f/∂y) = n · f(x, y)</div>
+                <div class="story-tags">
+                  <span>Homogeneous Degree n</span>
+                  <span>Radial Scaling</span>
+                  <span>Cone (Euler) Preset</span>
+                </div>
+              </div>
+              <div class="hero-diagram">
+                <svg viewBox="0 0 240 165" fill="none" aria-label="Euler's theorem cone diagram">
+                  <polygon points="28,118 176,34 176,136" fill="rgba(94,234,212,0.14)" stroke="#99f6e4" stroke-width="1.8"/>
+                  <ellipse cx="176" cy="85" rx="22" ry="51" fill="rgba(168,85,247,0.18)" stroke="#c4b5fd" stroke-width="2"/>
+                  <ellipse cx="132" cy="95" rx="14" ry="34" stroke="#99f6e4" stroke-width="1.2" opacity="0.55"/>
+                  <ellipse cx="86" cy="106" rx="8" ry="18" stroke="#99f6e4" stroke-width="1.2" opacity="0.45"/>
+                  <line x1="28" y1="118" x2="210" y2="28" stroke="#c084fc" stroke-width="2"/>
+                  <polygon points="214,26 203,26 208,35" fill="#c084fc"/>
+                  <line x1="28" y1="118" x2="216" y2="74" stroke="#5eead4" stroke-width="2.4"/>
+                  <polygon points="220,73 210,70 212,80" fill="#5eead4"/>
+                  <line x1="28" y1="118" x2="214" y2="122" stroke="#c084fc" stroke-width="2"/>
+                  <polygon points="218,122 209,117 209,127" fill="#c084fc"/>
+                </svg>
+              </div>
+            </div>
+          </article>
+
+          <!-- Slide 05: Image 5 — THE JACOBIAN DETERMINANT -->
+          <article class="stage-slide" data-slide="5" data-accent="teal" data-mark="05">
+            <div class="story-card feature-layout">
+              <div class="feature-copy">
+                <div class="card-top-meta">
+                  <span class="story-kicker">05 · Core Theorem</span>
+                  <span class="card-pill-num">5 / 8</span>
+                </div>
+                <h3 class="type-text" data-text="The Jacobian Determinant"></h3>
+                <p class="story-body type-text" data-text="Measures local area scaling during coordinate transformations — mapping a tiny flat square d(u, v) cleanly into a curved area element dA in (x, y) space."></p>
+                <div class="story-formula">J = ∂(u,v)/∂(x,y) = (∂u/∂x)(∂v/∂y) − (∂u/∂y)(∂v/∂x)</div>
+                <div class="story-tags">
+                  <span>Area Scaling dA</span>
+                  <span>Coordinate Transforms</span>
+                  <span>Robotics Kinematics</span>
+                </div>
+              </div>
+              <div class="hero-diagram">
+                <svg viewBox="0 0 260 155" fill="none" aria-label="Jacobian grid transformation">
+                  <g stroke="#c4b5fd" stroke-width="1" opacity="0.55">
+                    <line x1="18" y1="30" x2="94" y2="30"/><line x1="18" y1="54" x2="94" y2="54"/>
+                    <line x1="18" y1="78" x2="94" y2="78"/><line x1="18" y1="102" x2="94" y2="102"/>
+                    <line x1="18" y1="126" x2="94" y2="126"/>
+                    <line x1="18" y1="30" x2="18" y2="126"/><line x1="42" y1="30" x2="42" y2="126"/>
+                    <line x1="66" y1="30" x2="66" y2="126"/><line x1="90" y1="30" x2="90" y2="126"/>
+                  </g>
+                  <rect x="42" y="54" width="24" height="24" fill="rgba(94,234,212,0.34)" stroke="#5eead4" stroke-width="2"/>
+                  <text x="16" y="22" fill="#e9d5ff" font-size="11" font-family="monospace">v</text>
+                  <text x="95" y="138" fill="#e9d5ff" font-size="11" font-family="monospace">u</text>
+                  <path d="M68 58 Q126 24 186 58" stroke="#5eead4" stroke-width="2" fill="none"/>
+                  <polygon points="190,60 180,60 184,51" fill="#5eead4"/>
+                  <path d="M68 78 Q126 112 182 86" stroke="#c084fc" stroke-width="2" fill="none"/>
+                  <polygon points="186,84 176,84 181,92" fill="#c084fc"/>
+                  <text x="108" y="75" fill="#cbd5e1" font-size="9.5" font-family="monospace">d(u,v) → d(x,y)</text>
+                  <g stroke="#c4b5fd" stroke-width="1" opacity="0.6" fill="none">
+                    <path d="M156 34 Q196 26 236 44"/>
+                    <path d="M158 62 Q198 54 234 72"/>
+                    <path d="M160 92 Q200 84 230 102"/>
+                    <path d="M164 122 Q204 114 226 130"/>
+                    <path d="M160 32 Q168 78 164 124"/>
+                    <path d="M188 30 Q196 78 190 120"/>
+                    <path d="M216 36 Q220 82 212 124"/>
+                  </g>
+                  <polygon points="189,58 216,64 212,90 186,86" fill="rgba(94,234,212,0.34)" stroke="#5eead4" stroke-width="2"/>
+                  <text x="200" y="78" fill="#fff" font-size="10" font-family="monospace" font-weight="800" text-anchor="middle">dA</text>
+                  <text x="150" y="22" fill="#99f6e4" font-size="11" font-family="monospace">y</text>
+                  <text x="236" y="138" fill="#99f6e4" font-size="11" font-family="monospace">x</text>
+                </svg>
+              </div>
+            </div>
+          </article>
+
+          <!-- Slide 06: Image 6 — STEEPEST ASCENT, EXTREMA & REAL-WORLD FIELDS -->
+          <article class="stage-slide" data-slide="6" data-accent="coral" data-mark="06">
+            <div class="story-card">
+              <div class="card-top-meta">
+                <span class="story-kicker">06 · Topography &amp; Contour Fields</span>
+                <span class="card-pill-num">6 / 8</span>
+              </div>
+              <h3 class="type-text" data-text="Gradient, Extrema &amp; Real-World Fields"></h3>
+              <p class="story-body type-text" data-text="Closely packed contour lines indicate a steeper slope and larger partial derivative. Contour fields model atmospheric pressure and thermal gradients."></p>
+              <div class="theorem-visual-row">
+                <div class="th-mini-card">
+                  <svg viewBox="0 0 120 70" fill="none">
+                    <path d="M12 14 Q45 14 78 58" stroke="#c4b5fd" stroke-width="1.3" opacity="0.5"/>
+                    <path d="M12 28 Q38 28 60 58" stroke="#99f6e4" stroke-width="1.3" opacity="0.65"/>
+                    <path d="M12 42 Q28 42 42 58" stroke="#ffb4a1" stroke-width="1.3" opacity="0.8"/>
+                    <line x1="16" y1="60" x2="104" y2="60" stroke="#94a3b8" stroke-width="1.2"/>
+                    <line x1="16" y1="60" x2="16" y2="8" stroke="#94a3b8" stroke-width="1.2"/>
+                    <line x1="28" y1="50" x2="88" y2="18" stroke="#ff8b6b" stroke-width="2.4" stroke-linecap="round"/>
+                    <polygon points="92,16 82,16 87,25" fill="#ff8b6b"/>
+                  </svg>
+                  <strong>Steepest Ascent</strong>
+                  <span>∇f = (∂f/∂x)i + (∂f/∂y)j</span>
+                </div>
+                <div class="th-mini-card">
+                  <svg viewBox="0 0 120 70" fill="none">
+                    <path d="M8 52 Q24 8 40 52" fill="rgba(255,122,89,0.28)" stroke="#ff8b6b" stroke-width="1.6"/>
+                    <circle cx="24" cy="29" r="3" fill="#fff"/>
+                    <path d="M46 22 Q62 66 78 22" fill="rgba(94,234,212,0.24)" stroke="#5eead4" stroke-width="1.6"/>
+                    <circle cx="62" cy="45" r="3" fill="#fff"/>
+                    <path d="M84 44 Q98 18 112 44 Q98 34 84 44 Z" fill="rgba(249,196,107,0.28)" stroke="#f9c46b" stroke-width="1.5"/>
+                    <circle cx="98" cy="33" r="3" fill="#fff"/>
+                  </svg>
+                  <strong>Extrema &amp; Saddle</strong>
+                  <span>∂f/∂x = 0, ∂f/∂y = 0</span>
+                </div>
+                <div class="th-mini-card">
+                  <svg viewBox="0 0 120 70" fill="none">
+                    <rect x="8" y="10" width="46" height="48" rx="6" stroke="#99dce5" stroke-width="1.2" opacity="0.55"/>
+                    <ellipse cx="31" cy="34" rx="16" ry="12" stroke="#c4b5fd" stroke-width="1.2"/>
+                    <ellipse cx="31" cy="34" rx="9" ry="7" stroke="#c4b5fd" stroke-width="1.2"/>
+                    <defs>
+                      <linearGradient id="hmG" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#38bdf8"/>
+                        <stop offset="50%" stop-color="#f9c46b"/>
+                        <stop offset="100%" stop-color="#ff7a59"/>
+                      </linearGradient>
+                    </defs>
+                    <rect x="66" y="10" width="46" height="48" rx="6" fill="url(#hmG)" opacity="0.78"/>
+                  </svg>
+                  <strong>Real-World Fields</strong>
+                  <span>Weather Isobars • Heat Maps</span>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Slide 07: Image 7 — PARTIAL DERIVATIVES IN ENGINEERING & AI -->
+          <article class="stage-slide" data-slide="7" data-accent="purple" data-mark="07">
+            <div class="story-card">
+              <div class="card-top-meta">
+                <span class="story-kicker">07 · Engineering &amp; AI Overview</span>
+                <span class="card-pill-num">7 / 8</span>
+              </div>
+              <h3 class="type-text" data-text="Partial Derivatives in Engineering &amp; AI"></h3>
+              <p class="story-body type-text" data-text="A partial derivative is the rate of change of a function with respect to one variable — powering optimization, machine learning, fluid dynamics, heat transfer, and structural analysis."></p>
+              <div class="story-formula">∂f/∂x = lim<sub>h→0</sub> [f(x+h,y)−f(x,y)]/h &nbsp;•&nbsp; ∂f/∂y = lim<sub>h→0</sub> [f(x,y+h)−f(x,y)]/h</div>
+              <div class="story-tags">
+                <span>Optimization</span>
+                <span>Machine Learning</span>
+                <span>Fluid Dynamics</span>
+                <span>Heat Transfer</span>
+                <span>Structural Analysis</span>
+                <span>Weather Prediction</span>
+                <span>Robotics</span>
+                <span>Computer Graphics</span>
+                <span>Self-Driving Cars</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- Slide 08: Launch Live 3D Model -->
+          <article class="stage-slide" data-slide="8" data-accent="teal" data-mark="08">
+            <div class="story-card benefits-card">
+              <div class="card-top-meta">
+                <span class="story-kicker">08 · Math Builds Innovation</span>
+                <span class="card-pill-num">8 / 8</span>
+              </div>
+              <h3 class="type-text" data-text="Ready to Experience It Live in 3D?"></h3>
+              <ul class="benefits-list">
+                <li><span class="b-dot">✓</span><span class="type-text" data-text="Rotate the 3D surface floating above its synchronized 2D contour map — drag anywhere to inspect slopes."></span></li>
+                <li><span class="b-dot">✓</span><span class="type-text" data-text="Toggle X/Y Slices, Tangent Plane (Total Differential), ∇f Vector, and Auto Extrema markers."></span></li>
+                <li><span class="b-dot">✓</span><span class="type-text" data-text="Try 'Cone (Euler)', live Clairaut check (fₓᵧ = fᵧₓ), Hessian discriminant D, and custom f(x, y) equations."></span></li>
+                <li><span class="b-dot">✓</span><span class="type-text" data-text="Run Steepest Ascent, AI Gradient Descent, and the 8-Ball Swarm with live Learning Rate (η) control."></span></li>
+              </ul>
+              <div class="uses-cta">
+                <button class="btn-back-3d large" id="btnReturnBottom">Launch Live 3D Model →</button>
+              </div>
+            </div>
+          </article>
+
+          <!-- Minimal Bottom Navigation Pill inside Stage -->
+          <div class="stage-footer-nav">
+            <button class="chip" id="btnSlidePrev" title="Previous (↑)">↑ Prev</button>
+            <span class="stage-counter" id="stageCounter">INTRO</span>
+            <button class="chip" id="btnSlideNext" title="Next (↓)">Next ↓</button>
+          </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Cinematic Launch Transition Portal (Plays when entering 3D Model) -->
+  <div class="launch-curtain" id="launchCurtain" aria-hidden="true">
+    <div class="launch-shutter top"></div>
+    <div class="launch-shutter bottom"></div>
+    <div class="launch-ring"></div>
+    <div class="launch-ring inner"></div>
+    <div class="launch-center">
+      <div class="launch-mark">∇f</div>
+      <div class="launch-eyebrow">INITIALIZING 3D TOPOGRAPHY ENGINE</div>
+      <div class="launch-title">PARTIAL DERIVATIVES</div>
+      <div class="launch-bar"><i></i></div>
+    </div>
+  </div>
+
+  <script src="math.js"></script>
+  <script src="renderer.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
